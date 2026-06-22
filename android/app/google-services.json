@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "981245293558",
+    "project_id": "catering-operativa-app-43a78",
+    "storage_bucket": "catering-operativa-app-43a78.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:981245293558:android:b235aa9ebdd20594ac8dd7",
+        "android_client_info": {
+          "package_name": "com.catering.operativa.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBSeyUfmOWwFmBTbLMpKtVEXdt8GVzMu3Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

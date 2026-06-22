@@ -1,0 +1,206 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profileExists() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/usuarios/$(request.auth.uid));
+    }
+
+    function userProfile() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid));
+    }
+
+    function isActive() {
+      return profileExists()
+        && (
+          userProfile().data.activo == true
+          || userProfile().data.active == true
+          || userProfile().data.estado == 'activo'
+        );
+    }
+
+    function hasRole(role) {
+      return isActive()
+        && (
+          userProfile().data.rol == role
+          || userProfile().data.role == role
+          || userProfile().data.rolPrincipal == role
+          || (
+            userProfile().data.roles is list
+            && role in userProfile().data.roles
+          )
+        );
+    }
+
+    function isAdmin() {
+      return hasRole('admin');
+    }
+
+    function isKitchen() {
+      return hasRole('cocina');
+    }
+
+    function isStaff() {
+      return hasRole('staff');
+    }
+
+    function isPmvUser() {
+      return isAdmin() || isKitchen() || isStaff();
+    }
+
+    function isBootstrapAdmin(userId) {
+      return signedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email == 'admin@catering.com'
+        && (
+          request.resource.data.rol == 'admin'
+          || request.resource.data.role == 'admin'
+          || request.resource.data.rolPrincipal == 'admin'
+        )
+        && (
+          request.resource.data.activo == true
+          || request.resource.data.active == true
+          || request.resource.data.estado == 'activo'
+        );
+    }
+
+    match /usuarios/{userId} {
+      allow get: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() || isBootstrapAdmin(userId);
+      allow delete: if isAdmin();
+
+      match /asignacionesStaff/{eventId} {
+        allow read: if isAdmin() || (isStaff() && request.auth.uid == userId);
+        allow write: if isAdmin();
+      }
+
+      match /asignacionesCocina/{eventId} {
+        allow read: if isAdmin() || (isKitchen() && request.auth.uid == userId);
+        allow write: if isAdmin();
+      }
+    }
+
+    match /menus/{menuId} {
+      allow read: if isPmvUser();
+      allow write: if isAdmin();
+    }
+
+    match /recetas/{recipeId} {
+      allow read: if isPmvUser();
+      allow write: if isAdmin();
+    }
+
+    match /insumosMaestros/{supplyId} {
+      allow read: if isPmvUser();
+      allow write: if isAdmin();
+    }
+
+    match /proveedores/{supplierId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /personalTemporal/{staffId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /validacionesDocumentos/{validationId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /auditoria/{auditId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /eventos/{eventId} {
+      allow read: if isPmvUser();
+      allow create, update, delete: if isAdmin();
+
+      match /auditoria/{auditId} {
+        allow read, write: if isAdmin();
+      }
+
+      match /menusEvento/{menuEventId} {
+        allow read: if isAdmin() || isKitchen();
+        allow create, update, delete: if isAdmin();
+      }
+
+      match /requerimientosCompra/{requirementId} {
+        allow read: if isAdmin() || isKitchen();
+        allow create, delete: if isAdmin();
+        allow update: if isAdmin() || isKitchen();
+      }
+
+      match /compras/{purchaseId} {
+        allow read: if isAdmin() || isKitchen();
+        allow create, update, delete: if isAdmin() || isKitchen();
+      }
+
+      match /produccion/{productionId} {
+        allow read: if isAdmin() || isKitchen();
+        allow create, update, delete: if isAdmin() || isKitchen();
+      }
+
+      match /asignacionesStaff/{assignmentId} {
+        allow read: if isAdmin() || isStaff();
+        allow create, update, delete: if isAdmin();
+      }
+
+      match /staff/{assignmentId} {
+        allow read: if isAdmin() || isStaff();
+        allow create, update, delete: if isAdmin();
+      }
+
+      match /asignacionesCocina/{assignmentId} {
+        allow read: if isAdmin() || isKitchen();
+        allow create, update, delete: if isAdmin();
+      }
+
+      match /checklist/{itemId} {
+        allow read: if isPmvUser();
+        allow create, update: if isPmvUser();
+        allow delete: if isAdmin();
+      }
+
+      match /incidentes/{incidentId} {
+        allow read: if isPmvUser();
+        allow create, update: if isPmvUser();
+        allow delete: if isAdmin();
+      }
+
+      match /inventario/{itemId} {
+        allow read: if isAdmin() || isKitchen();
+        allow create, update, delete: if isAdmin() || isKitchen();
+      }
+
+      match /costos/{costId} {
+        allow read: if isAdmin()
+          || (isKitchen() && costId == 'compras_menu_estimadas');
+        allow write: if isAdmin()
+          || (isKitchen() && costId == 'compras_menu_estimadas');
+      }
+
+      match /pagos/{paymentId} {
+        allow read, write: if isAdmin();
+      }
+
+      match /cierre/{closureId} {
+        allow read, write: if isAdmin();
+      }
+
+      match /logistica/{logisticsId} {
+        allow read: if isPmvUser();
+        allow write: if isAdmin();
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
